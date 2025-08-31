@@ -25,6 +25,8 @@ pub const Session = struct {
     }
 
     pub fn deinit(self: *Session) void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         self.closed = true;
         self.conn.close();
         self.buf.deinit();
@@ -50,17 +52,16 @@ pub const Session = struct {
     }
 
     pub fn read(self: *Session) ![]u8 {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+
         if (self.closed) {
             return error.ConnClosed;
         }
 
-        // if (self.buf.items.len == 0) {
-        //     return error.NoData;
-        // }
-        self.mutex.lock();
-        const data = self.buf.items;
+        // 复制数据而不是返回内部指针
+        const data = try self.buf.allocator.dupe(u8, self.buf.items);
         self.buf.shrinkRetainingCapacity(0);
-        self.mutex.unlock();
         return data;
     }
 
@@ -80,21 +81,26 @@ pub const Session = struct {
 
             // 取出第一个元素并从列表中移除
             var node: []u8 = undefined;
-            self.mutex.lock();
-            if (self.input.items.len > 0) {
-                node = self.input.orderedRemove(0);
-            } else {
-                self.mutex.unlock();
-                continue;
+            {
+                self.mutex.lock();
+                defer self.mutex.unlock();
+                if (self.input.items.len > 0) {
+                    node = self.input.orderedRemove(0);
+                } else {
+                    continue;
+                }
             }
-            self.mutex.unlock();
 
             // 写入数据
             _ = try self.conn.write(node);
             // std.debug.print("write into socks: {s}\n", .{node});
 
             // 释放已发送的数据
-            self.input.allocator.free(node);
+            {
+                self.mutex.lock();
+                defer self.mutex.unlock();
+                self.input.allocator.free(node);
+            }
         }
     }
 
