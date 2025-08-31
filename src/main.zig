@@ -112,7 +112,7 @@ fn handleConnection(conn: *net.Server.Connection) !void {
         };
         // _ = requests;
         handle_requests(allocator, &requests) catch |err| {
-            std.debug.print("{}", .{err});
+            std.debug.print("{}\n", .{err});
         };
     }
 }
@@ -134,14 +134,9 @@ fn handle_requests(allocator: std.mem.Allocator, req: *std.http.Server.Request) 
         const base64out = try coder.base64decode(allocator, body);
         defer allocator.free(base64out);
         var info = try coder.blv_decode(allocator, base64out);
-        // defer {
-        //     var it = info.iterator();
-        //     while (it.next()) |entry| {
-        //         std.debug.print("{}:{s}\n", .{entry.key_ptr.*, entry.value_ptr.*});
-        //         allocator.free(entry.value_ptr.*);
-        //     }
-        //     info.deinit();
-        // }
+        defer {
+            info.deinit();
+        }
         var rinfo = std.AutoHashMap(u8, []const u8).init(allocator);
         defer rinfo.deinit();
 
@@ -151,7 +146,7 @@ fn handle_requests(allocator: std.mem.Allocator, req: *std.http.Server.Request) 
         const mark = info.get(MARK).?;
 
         // 使用 switch 处理枚举命令（替代字符串比较）
-        std.debug.print("{s},{s}\n", .{ cmd_str, mark });
+        // std.debug.print("{s},{s}\n", .{ cmd_str, mark });
         switch (cmd) {
             .CONNECT => {
                 const ip = info.get(IP).?;
@@ -175,12 +170,12 @@ fn handle_requests(allocator: std.mem.Allocator, req: *std.http.Server.Request) 
             },
 
             .FORWARD => {
-                std.debug.print("Trying to get session with mark: {s}. sessions {}\n", .{ mark, sessions.count() });
+                // std.debug.print("Trying to get session with mark: {s}. sessions {}\n", .{ mark, sessions.count() });
                 const session: ?*session_map.Session = sessions.get(mark);
                 // std.debug.print("Found session: {?}\n", .{session});
                 if (session) |sess| {
                     const data = info.get(DATA).?;
-                    std.debug.print("forward: {s}", .{data});
+                    // std.debug.print("forward: {s}", .{data});
                     // 通过 if-else 处理可能的错误
                     if (sess.write(data)) |_| {
                         // 写入成功，保持 STATUS 为 "OK"
