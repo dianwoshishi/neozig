@@ -59,6 +59,7 @@ pub fn main() !void {
     // var server = try listen_addr.listen(.{.reuse_address = true});
     std.log.info("Listening on {s}", .{listen_addr_str});
 
+    // session管理器
     sessions = SessionMap.init(allocator);
     defer sessions.deinit();
 
@@ -202,18 +203,17 @@ fn handle_requests(allocator: std.mem.Allocator, req: *std.http.Server.Request) 
                 // 读取会话缓冲区数据
                 const session = sessions.get(mark);
                 if (session) |sess| {
-                    if(sess.closed){
+                    if (sess.closed) {
                         try rinfo.put(STATUS, "FAIL");
                         try rinfo.put(ERROR, "session is closed");
-                    }else {
+                    } else {
                         const data = try sess.read();
-                        if (data.len > 0){
+                        if (data.len > 0) {
                             try rinfo.put(DATA, data);
                             sess.buf.clearRetainingCapacity();
                         }
                         try rinfo.put(STATUS, "OK");
                     }
-
                 } else {
                     try rinfo.put(STATUS, "FAIL");
                     try rinfo.put(ERROR, "session is closed");

@@ -8,7 +8,12 @@ pub fn build(b: *std.Build) void {
     // what target to build for. Here we do not override the defaults, which
     // means any target is allowed, and the default is native. Other options
     // for restricting supported target set are available.
-    const target = b.standardTargetOptions(.{});
+    const target = b.standardTargetOptions(.{
+        .default_target = .{
+            .cpu_arch = .x86_64,
+            .os_tag = .linux,
+        },
+    });
 
     // Standard optimization options allow the person running `zig build` to select
     // between Debug, ReleaseSafe, ReleaseFast, and ReleaseSmall. Here we do not
@@ -24,6 +29,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
+        .strip = true,
     });
 
     // This creates another `std.Build.Step.Compile`, but this one builds an executable
@@ -66,6 +72,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/test_session.zig"),
         .target = target,
         .optimize = optimize,
+        .strip = true,
     });
 
     // Add unit tests for the main module
@@ -96,6 +103,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/http_client.zig"),
         .target = target,
         .optimize = optimize,
+        .strip = true,
     });
 
     // Create a module for HTTP client tests
@@ -103,6 +111,14 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/test_http_client.zig"),
         .target = target,
         .optimize = optimize,
+    });
+
+    // Create a module for TCP tests
+    const test_tcp_mod = b.createModule(.{
+        .root_source_file = b.path("src/test-tcp.zig"),
+        .target = target,
+        .optimize = optimize,
+        .strip = true,
     });
 
     // Add HTTP client tests
@@ -127,6 +143,15 @@ pub fn build(b: *std.Build) void {
 
     // Install the HTTP client executable
     b.installArtifact(http_client_exe);
+
+    // Add executable for HTTP client
+    const test_tcp_exe = b.addExecutable(.{
+        .name = "test-tcp",
+        .root_module = test_tcp_mod,
+    });
+
+    // Install the HTTP client executable
+    b.installArtifact(test_tcp_exe);
 
     // Add run step for HTTP client
     const run_http_client_cmd = b.addRunArtifact(http_client_exe);
